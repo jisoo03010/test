@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>식자재 체크</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="식자재 체크">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15171b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171b);--ink:light-dark(#15181e,#f1f3f6);--soft:light-dark(#5c6470,#a5adb9);--line:light-dark(#dfe2e7,#343942);--fill:light-dark(#f3f4f6,#22262d);--blue:light-dark(#1557d6,#7fabff);--pale:light-dark(#e8f0ff,#1d2c49);--on:light-dark(#fff,#0c1730);--red:light-dark(#c0271d,#ff9a92)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation;min-height:44px;border:0;background:none;cursor:pointer;border-radius:10px;padding:0 14px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+.box{border:1px solid var(--line)}
+.main{background:var(--blue);color:var(--on);font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,3vw) 12px;border-bottom:1px solid var(--line)}
+.wrap{max-width:1160px;margin:0 auto}
+.nav{display:flex;align-items:center;gap:2px}
+.nav h1{font-size:clamp(22px,6vw,32px);line-height:1.1;margin:0;white-space:nowrap;font-weight:700}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block}
+#prev{margin-left:-11px}#prev,#next{padding:0 11px}
+#now{margin-left:auto;color:var(--blue);font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--fill);border-radius:12px;padding:4px;margin-top:8px;max-width:520px}
+.seg button{padding:0 6px;color:var(--soft);font-weight:600}
+.seg [aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0003}
+.seg b{color:var(--blue)}.seg #low{color:var(--red)}
+</style>
+<header><div class="wrap">
+  <div class="nav">
+    <button id="prev" aria-label="전날"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <h1 id="date" aria-live="polite">오늘</h1>
+    <button id="next" aria-label="다음 날"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button id="now" hidden>오늘로</button>
+  </div>
+  <div class="seg">
+    <button id="vpick" aria-pressed="true">재료 체크</button>
+    <button id="vbuy" aria-pressed="false">장보기 <b id="count"></b></button>
+    <button id="vstock" aria-pressed="false">재고 <b id="low"></b></button>
+  </div>
+</div></header>
+
+<style>
+main{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px max(16px,3vw) calc(40px + env(safe-area-inset-bottom,0px))}
+body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}input,textarea{-webkit-user-select:text;user-select:text}
+#home{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--pale)}#home b{display:block}
+#note,#carry{margin:0 0 16px;padding:10px 14px;border-radius:12px;background:var(--fill)}
+#carry{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+#carry span{flex:1 1 200px}
+section{margin-bottom:26px}
+.head{display:flex;align-items:center;gap:8px;min-height:44px}
+.head h2{margin:0;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.head span{color:var(--blue);font-weight:600;white-space:nowrap}
+.head button{margin-left:auto;color:var(--soft);padding:0 8px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px}
+.tile{display:flex;border:1px solid var(--line);border-radius:12px;min-height:56px}
+.tile .pick{flex:1;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 4px 8px 12px;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.tile .qty{padding:0 10px;color:var(--blue);font-size:15px;font-weight:600;max-width:45%}
+.tile.on{background:var(--pale);border-color:var(--blue)}
+.tile.on .pick{font-weight:600}
+.sq{flex:none;width:24px;height:24px;border:2px solid var(--soft);border-radius:7px;display:grid;place-items:center}
+.sq svg{width:16px;height:16px;fill:none;stroke:var(--on);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+[aria-checked=true] .sq{background:var(--blue);border-color:var(--blue)}
+[aria-checked=true] .sq svg{opacity:1}
+.plus{border:1px dashed var(--soft);border-radius:12px;color:var(--soft);min-height:56px}
+#tobak{width:100%;margin-top:8px;color:var(--soft)}#newcat{width:100%;min-height:52px;color:var(--soft)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.buy{columns:320px 2;column-gap:40px}
+.buy section{break-inside:avoid;margin-bottom:20px}
+.buy ul{list-style:none;margin:0;padding:0}
+.buy li{display:flex;border-bottom:1px solid var(--line)}
+.tick{flex:none;width:44px;min-height:54px;padding:0;display:grid;place-items:center start}
+.item{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;text-align:left;padding:8px 2px;border-radius:6px;font-size:18px}
+.item span{overflow-wrap:anywhere}
+.item .q{margin-left:auto;font-weight:600}
+.item .no{color:var(--soft);font-weight:400;font-size:15px}
+.item small{flex-basis:100%;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.done .item{color:var(--soft);text-decoration:line-through}
+.pick small{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.pick small.lo,.st .lo{color:var(--red);font-weight:600}
+#lowbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--fill)}
+#lowbox span{flex:1 1 200px}
+.st{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 40px;list-style:none;margin:0;padding:0}
+.st li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);min-height:62px}
+.st .nm{flex:1;text-align:left;padding:6px 2px;font-size:17px;line-height:1.3;overflow-wrap:anywhere;border-radius:6px}
+.st small{display:block;font-size:14px;color:var(--soft)}
+.st .m,.st .p{flex:none;width:44px;padding:0;background:var(--fill);font-size:22px;line-height:1}
+.st .n{flex:none;min-width:62px;padding:0 4px;font-weight:700;font-size:18px;white-space:nowrap}
+.st .set{flex:none;color:var(--blue);font-weight:600}
+#logs{overflow-x:auto}#logs table{width:100%;max-width:640px;border-collapse:collapse}
+#logs th,#logs td{text-align:right;padding:12px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#logs th{color:var(--soft);font-size:14px;font-weight:500}#logs th:first-child,#logs td:first-child{text-align:left}
+#logs p{color:var(--soft);padding:8vh 0;text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+#srec{font-size:15px;color:var(--soft);margin:0}
+#empty{text-align:center;padding:9vh 0;color:var(--soft)}
+#empty h2{color:var(--ink);font-size:22px;margin:0 0 4px}#empty p{margin:0 0 16px}
+</style>
+<main><div class="wrap">
+  <p id="home" hidden><b>먼저 홈 화면에 추가해 주세요</b>사파리의 공유 버튼을 누르고 ‘홈 화면에 추가’를 고르세요. 여기서 적은 내용은 홈 화면 앱으로 옮겨지지 않아요.</p>
+  <p id="note" role="status">목록을 불러오는 중이에요.</p>
+  <div id="carry" hidden><span></span><button id="pull" class="box">오늘로 옮기기</button></div>
+  <div id="pickv"><div id="cats"></div><button id="newcat" class="box" hidden>+ 분류 추가</button><button id="tobak" class="box">백업</button></div>
+  <div id="buyv" hidden>
+    <div class="bar"><button id="hide" class="box" aria-pressed="false">산 것 숨기기</button><button id="copy" class="box">목록 복사</button></div>
+    <div id="list" class="buy"></div>
+    <div id="empty" hidden><h2>살 것이 없어요</h2><p>재료 체크에서 필요한 것을 눌러 주세요.</p><button id="topick" class="main">재료 체크하기</button></div>
+  </div>
+  <div id="stockv" hidden>
+    <div class="bar"><button id="lowonly" class="box" aria-pressed="false">부족만 보기</button><button id="tolog" class="box" aria-pressed="false">입출고 기록</button></div>
+    <div id="lowbox" hidden><span></span><button id="lowadd" class="main">오늘 살 것에 넣기</button></div>
+    <div id="stock"></div>
+    <div id="logs" hidden></div>
+  </div>
+</div></main>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg);border-radius:12px;padding:4px 6px 4px 16px;min-height:52px}
+#undo{font-weight:700;text-decoration:underline;flex:none}
+dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:20px}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 12px;font-size:21px;line-height:1.25}
+dialog label{display:block;margin-bottom:12px;font-size:15px}
+dialog p{margin:-4px 0 0;font-size:14px;color:var(--soft)}
+dialog input,dialog select,dialog textarea{display:block;width:100%;height:48px;margin-top:4px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);padding:0 12px;font-size:16px}
+dialog textarea{height:110px;padding:10px 12px}
+.acts{display:flex;gap:8px;margin-top:16px}.acts .main{flex:1}
+.del{color:var(--red)}
+#citems{list-style:none;margin:0;padding:0}
+#citems li{display:flex;align-items:center;border-top:1px solid var(--line)}
+#citems span{flex:1;overflow-wrap:anywhere}
+</style>
+<div id="toast" role="status" hidden><span></span><button id="undo">되돌리기</button></div>
+
+<dialog id="edit" aria-labelledby="eh"><form id="eform">
+  <h2 id="eh">수량·메모</h2>
+  <label>수량<input id="eqty" maxlength="30" placeholder="2망" autocomplete="off"></label>
+  <label>메모<input id="ememo" maxlength="120" placeholder="큰 걸로" autocomplete="off"></label>
+  <label>사는 날<input id="eday" type="date" required></label>
+  <div class="acts"><button type="button" class="del" id="edel">목록에서 빼기</button><button class="main">저장</button></div>
+</form></dialog>
+
+<dialog id="sd" aria-labelledby="sh"><form id="sform">
+  <h2 id="sh">재고</h2>
+  <div class="two">
+    <label>지금 남은 양<input id="sstock" type="number" inputmode="decimal" min="0" step="any" required></label>
+    <label>단위<input id="sunit" maxlength="8" placeholder="통, kg, 박스" autocomplete="off"></label>
+    <label>이만큼 남으면 부족<input id="smin" type="number" inputmode="decimal" min="0" step="any" placeholder="1"></label>
+    <label>한 번에 사는 양<input id="sbuy" type="number" inputmode="decimal" min="0" step="any" placeholder="2"></label>
+  </div>
+  <p id="srec"></p>
+  <div class="acts"><button type="button" data-close>취소</button><button class="main">저장</button></div>
+</form></dialog>
+
+<dialog id="addd" aria-labelledby="ah"><form id="aform">
+  <h2 id="ah">재료 추가</h2>
+  <label>재료 이름<textarea id="anames" required placeholder="양상추, 방울토마토, 오이"></textarea></label>
+  <p>쉼표나 줄바꿈으로 여러 개를 한 번에 넣을 수 있어요. 한 번 넣으면 매일 표시됩니다.</p>
+  <div class="acts"><button type="button" data-close>취소</button><button class="main">추가</button></div>
+</form></dialog>
+
+<dialog id="catd" aria-labelledby="ch"><form id="cform">
+  <h2 id="ch">분류 편집</h2>
+  <label>분류 이름<input id="cname" required maxlength="30" autocomplete="off"></label>
+  <ul id="citems"></ul>
+  <div class="acts"><button type="button" class="del" id="cdel">분류 삭제</button><button type="button" data-close>닫기</button><button class="main">저장</button></div>
+</form></dialog>
+
+<dialog id="bk" aria-labelledby="bh"><h2 id="bh">백업</h2>
+  <p id="blast"></p>
+  <div class="acts"><button id="bsave" class="main">백업 파일 만들기</button></div>
+  <div class="acts"><button id="bload" class="box" style="flex:1">백업 불러오기</button><button data-close>닫기</button></div>
+  <input id="bfile" type="file" accept=".json,application/json" hidden>
+  <div id="bask" hidden><p style="margin-top:16px"></p><div class="acts"><button id="bno">취소</button><button id="byes" class="del box" style="flex:1">바꾸기</button></div></div>
+</dialog>
+
+<dialog id="cp" aria-labelledby="ph"><h2 id="ph">길게 눌러 복사하세요</h2><textarea id="ctext" readonly aria-label="장보기 목록"></textarea><div class="acts"><button class="main" data-close>닫기</button></div></dialog>
+
+<script>
+// 이 휴대폰에만 저장하는 저장소. 아래 화면 코드가 쓰는 db 와 같은 모양이다.
+const SEED={"cats": {"sogvxyk1ap9cl4t65q1f": {"name": "기본 식자재", "at": 1}}, "staples": {"s1": {"name": "치커리", "cat": "salad", "at": 1}, "s2": {"name": "토마토", "cat": "salad", "at": 2}, "s3": {"name": "메추리알", "cat": "salad", "at": 3}, "s4": {"name": "적채", "cat": "salad", "at": 4}, "s5": {"name": "새싹", "cat": "salad", "at": 5}, "s6": {"name": "고구마", "cat": "salad", "at": 6}, "s7": {"name": "오이", "cat": "salad", "at": 7}, "s8": {"name": "파프리카", "cat": "salad", "at": 8}, "s9": {"name": "피클", "cat": "salad", "at": 9}, "s10": {"name": "콘샐러드", "cat": "salad", "at": 10}, "s11": {"name": "올리브", "cat": "salad", "at": 11}, "s12": {"name": "계란", "cat": "breakfast", "at": 12}, "s13": {"name": "스모크햄", "cat": "breakfast", "at": 13}, "s14": {"name": "떡갈비", "cat": "breakfast", "at": 14}, "s15": {"name": "대파", "cat": "sogvxyk1ap9cl4t65q1f", "at": 15}, "s16": {"name": "양파", "cat": "sogvxyk1ap9cl4t65q1f", "at": 16}, "s17": {"name": "당근", "cat": "sogvxyk1ap9cl4t65q1f", "at": 17}, "s18": {"name": "부추", "cat": "sogvxyk1ap9cl4t65q1f", "at": 18}, "s19": {"name": "홍고추", "cat": "sogvxyk1ap9cl4t65q1f", "at": 19}, "s20": {"name": "팽이버섯", "cat": "sogvxyk1ap9cl4t65q1f", "at": 20}, "s21": {"name": "간장", "cat": "season", "at": 21}, "s22": {"name": "미원", "cat": "season", "at": 22}, "s23": {"name": "다시다", "cat": "season", "at": 23}, "s24": {"name": "맛소금", "cat": "season", "at": 24}, "s25": {"name": "참기름", "cat": "season", "at": 25}, "s26": {"name": "냉동마늘", "cat": "season", "at": 26}, "s27": {"name": "설탕", "cat": "season", "at": 27}, "s28": {"name": "라면", "cat": "etc", "at": 28}}};
+const LocalDB=(()=>{
+  const PRE='sikjajae:',subs=new Map(),mem=new Map();
+  const read=c=>{if(!mem.has(c)){let v={};try{v=JSON.parse(localStorage.getItem(PRE+c))||{}}catch{}mem.set(c,v)}return mem.get(c)};
+  const save=(c,v)=>{
+    try{localStorage.setItem(PRE+c,JSON.stringify(v))}catch{throw{code:'quota_exceeded',message:'full'}}
+    mem.set(c,v);for(const f of subs.get(c)||[])f();
+  };
+  if(!localStorage.getItem(PRE+'ready')){for(const c in SEED)save(c,SEED[c]);localStorage.setItem(PRE+'ready','1')}
+  const id=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(36).padStart(2,'0')).join('');
+  return{
+    doc(p){const i=p.lastIndexOf('/'),c=p.slice(0,i),k=p.slice(i+1);return{
+      set:async v=>save(c,{...read(c),[k]:v}),
+      delete:async()=>{const o={...read(c)};delete o[k];save(c,o)}}},
+    collection:c=>({doc:()=>({id:id()}),onSnapshot(next){
+      const f=()=>next({docs:Object.entries(read(c)).map(([k,v])=>({id:k,data:()=>v})),metadata:{fromCache:false}});
+      if(!subs.has(c))subs.set(c,new Set());subs.get(c).add(f);queueMicrotask(f);return()=>subs.get(c).delete(f)}}),
+    dump(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(PRE)&&k!==PRE+'ready'&&k!==PRE+'backup')o[k.slice(PRE.length)]=JSON.parse(localStorage.getItem(k))}return o},
+    restore(o){
+      const old=this.dump();
+      const put=d=>{for(const k of Object.keys(this.dump()))localStorage.removeItem(PRE+k);for(const c in d)localStorage.setItem(PRE+c,JSON.stringify(d[c]))};
+      try{put(o)}catch(e){put(old);throw e}
+    }};
+})();
+window.claude={use:async()=>LocalDB};
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// 기본 분류. cats 컬렉션의 같은 id 문서가 이름을 바꾸거나(name) 지운다(gone).
+const BASE=[['salad','샐러드바'],['breakfast','조식'],['lunch','중식'],['season','기본 조미료'],['etc','기타']];
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const at=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const shift=(s,n)=>{const d=at(s);d.setDate(d.getDate()+n);return iso(d)};
+const nice=s=>{const d=at(s);return d.getMonth()+1+'월 '+d.getDate()+'일 ('+'일월화수목금토'[d.getDay()]+')'};
+const names=t=>[...new Set(t.split(/[,，\n]+/).map(s=>s.trim().replace(/\s+/g,' ').slice(0,60)).filter(Boolean))];
+const CHECK='<span class="sq"><svg viewBox="0 0 20 20"><path d="m3 10.5 5 5L17 5"/></svg></span>';
+
+let today=iso(new Date()),day=today,view='pick',hide=false,db=null,dead=false,editing=null,catId=null,undoFn=null,toastT;
+let staples=[],catDocs=new Map(),stocks=new Map(),lowOnly=false,logView=false,stName=null;
+const logs=new Map(),pend=new Map(),timers=new Map();
+const months=new Map(),loaded=new Set(),queue=new Map();
+const all=()=>[...months.values()].flat();
+const mon=d=>d.slice(0,7);
+const path=x=>'months/'+mon(x.day)+'/items/'+x.id;
+const newId=()=>db.collection('staples').doc().id;
+
+const cats=()=>{
+  const base=BASE.map(([id,name],i)=>({id,name,at:i,...catDocs.get(id)}));
+  const more=[...catDocs.values()].filter(c=>!BASE.some(b=>b[0]===c.id));
+  const last=base.pop();
+  return[...base,...more.sort((a,b)=>a.at-b.at),{...last,gone:false}].filter(c=>!c.gone);
+};
+const catOf=(x,cs)=>cs.some(c=>c.id===x.cat)?x.cat:'etc';
+
+const say=(t,undo)=>{
+  $('toast').firstElementChild.textContent=t;undoFn=undo||null;$('undo').hidden=!undo;$('toast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},undo?7000:4000);
+};
+const save=(key,fn)=>{
+  const p=(queue.get(key)||Promise.resolve()).then(async()=>{
+    try{await fn()}
+    catch(e){
+      if(e?.code!=='unavailable')throw e;
+      await new Promise(r=>setTimeout(r,500+Math.random()*700));await fn();
+    }
+  });
+  queue.set(key,p.catch(()=>{}));
+  return p.then(()=>true,e=>{
+    say(e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요.':e?.code==='invalid_argument'?'저장하지 못했어요. 편집 권한이 필요해요.':'저장하지 못했어요. 앱을 닫았다가 다시 열어 주세요.');
+    return false;
+  });
+};
+// 누른 결과를 화면에 바로 보이고, 늦게 도착한 옛 데이터가 되돌리지 못하게 잠시 덮어 둔다.
+const cols=new Map(),over=new Map();
+const apply=()=>{for(const[col,{docs,fn}]of cols){
+  const m=new Map(docs);
+  for(const[p,{v}]of over){const i=p.lastIndexOf('/');if(p.slice(0,i)===col)v?m.set(p.slice(i+1),v):m.delete(p.slice(i+1))}
+  fn([...m].map(([id,v])=>({...v,id,name:String(v.name??''),at:Number(v.at)||0})));
+}};
+const write=async(p,v)=>{
+  const o={v};over.set(p,o);apply();render();
+  const drop=()=>{if(over.get(p)===o){over.delete(p);apply();render()}};
+  const ok=await save(p,async()=>{if(over.get(p)===o)await(v?db.doc(p).set(v):db.doc(p).delete())});
+  if(ok)setTimeout(drop,4000);else drop();
+  return ok;
+};
+const set=(p,v)=>write(p,v);
+const del=p=>write(p,null);
+const put=x=>set(path(x),{name:x.name,qty:x.qty||'',cat:x.cat,memo:x.memo||'',day:x.day,done:!!x.done,stocked:x.stocked||0,at:x.at});
+const move=async(x,y)=>{const ok=await put(y);if(ok&&path(x)!==path(y))await del(path(x));return ok};
+// 재고는 재료 이름으로 묶는다. 조식과 중식에 같이 있는 계란은 재고가 하나다.
+const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+  a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
+  return'n'+(b>>>0).toString(36)+(a>>>0).toString(36)};
+const r2=n=>Math.round(n*100)/100;
+const num=v=>v===''||v==null||!isFinite(v)?null:Math.max(0,r2(Number(v)));
+const stockOf=n=>stocks.get(hash(n));
+const amount=s=>pend.has(s.name)?pend.get(s.name):s.stock;
+const isLow=s=>!!s&&amount(s)<=(s.min??0);
+const writeStock=s=>set('stock/'+hash(s.name),{name:s.name,unit:s.unit,min:s.min,buy:s.buy,stock:s.stock});
+// 기록은 재료마다 한 달에 문서 하나: days.{일}.{in,out,adj}
+const log=(name,unit,kind,n)=>{
+  const m=mon(today),dd=today.slice(8),id=hash(name),p='stocklog/'+m+'/rows/'+id;
+  const old=(logs.get(m)||[]).find(l=>l.id===id)?.days||{},v=r2((old[dd]?.[kind]||0)+n);
+  return set(p,{name,unit,days:{...old,[dd]:{...old[dd],[kind]:v}}});
+};
+const bump=async(name,n,kind)=>{
+  const s=stockOf(name);if(!s)return false;
+  const v=Math.max(0,r2(s.stock+n)),d=r2(v-s.stock);
+  const ok=await writeStock({...s,stock:v});
+  if(ok&&d)log(name,s.unit,kind,kind==='out'?-d:d);
+  return ok;
+};
+const flush=async name=>{
+  clearTimeout(timers.get(name));timers.delete(name);
+  if(!pend.has(name))return;
+  const v=pend.get(name),d=r2(v-stockOf(name).stock);
+  if(d)await bump(name,d,d>0?'in':'out');
+  if(pend.get(name)===v)pend.delete(name);
+  render();
+};
+const step=(name,d)=>{
+  const s=stockOf(name);pend.set(name,Math.max(0,r2(amount(s)+d)));
+  clearTimeout(timers.get(name));timers.set(name,setTimeout(flush,900,name));render();
+};
+const buyQty=n=>{const s=stockOf(n);return s?.buy?s.buy+s.unit:''};
+const bought=x=>{const s=stockOf(x.name),m=x.qty.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);return s&&m&&(!m[2]||m[2]===s.unit)?+m[1]:0};
+const tick=async x=>{
+  const s=stockOf(x.name),n=x.done?0:bought(x);
+  if(!await put({...x,done:!x.done,stocked:n}))return;
+  if(x.done){if(x.stocked&&s){await flush(x.name);bump(x.name,-x.stocked,'in')}return}
+  if(!s)return;
+  if(n){await flush(x.name);if(await bump(x.name,n,'in'))say(`${x.name} 재고에 ${n}${s.unit} 더했어요.`,()=>tick({...x,done:true,stocked:n}))}
+  else say(x.name+': 재고에서 들어온 양을 눌러 주세요.');
+};
+const lows=()=>[...new Set(staples.map(s=>s.name))].filter(n=>isLow(stockOf(n)));
+const putStaple=s=>set('staples/'+s.id,{name:s.name,cat:s.cat,at:s.at});
+
+const paint=(box,html,attr)=>{
+  const f=document.activeElement,k=box.contains(f)?[f.closest('['+attr+']')?.getAttribute(attr),f.classList[0]]:null;
+  if(box._h===html)return;
+  box._h=html;box.innerHTML=html;
+  if(k?.[0]){const h=[...box.querySelectorAll('['+attr+']')].find(e=>e.getAttribute(attr)===k[0]);(h?.querySelector('.'+k[1])||h?.querySelector('button'))?.focus({preventScroll:true})}
+};
+const carry=()=>{
+  const now=all().filter(x=>x.day===today),seen=new Set(now.map(x=>x.cat+'|'+x.name));
+  return all().filter(x=>!x.done&&x.day<today&&x.day>=shift(today,-14)).sort((a,b)=>b.at-a.at).filter(x=>{const k=x.cat+'|'+x.name;return!seen.has(k)&&seen.add(k)});
+};
+let tiles=[];
+const render=()=>{
+  const cs=cats(),mine=all().filter(x=>x.day===day).sort((a,b)=>a.at-b.at),left=mine.filter(x=>!x.done).length;
+  const ready=db&&!dead&&loaded.has(mon(day))&&loaded.has('staples')&&loaded.has('cats')&&loaded.has('stock')&&loaded.has('log'+mon(today));
+  const rel={[today]:'오늘 ',[shift(today,1)]:'내일 ',[shift(today,-1)]:'어제 '}[day]||'';
+  const cur=view==='stock'&&!logView;
+  $('date').textContent=cur?'지금 재고':rel+nice(day);
+  $('prev').hidden=$('next').hidden=cur;$('now').hidden=cur||day===today;
+  $('count').textContent=ready&&left?left:'';
+  $('vpick').setAttribute('aria-pressed',view==='pick');$('vbuy').setAttribute('aria-pressed',view==='buy');
+  $('pickv').hidden=view!=='pick';$('buyv').hidden=view!=='buy';$('stockv').hidden=view!=='stock'||!ready;$('vstock').setAttribute('aria-pressed',view==='stock');
+  const lw=ready?lows():[];$('low').textContent=lw.length||'';
+  const old=ready&&day===today&&view!=='stock'?carry():[];
+  $('carry').hidden=!old.length;
+  $('carry').firstElementChild.textContent=`지난 2주 동안 못 산 것 ${old.length}개: ${old.slice(0,4).map(x=>x.name).join(', ')}${old.length>4?' 등':''}`;
+  $('newcat').hidden=!ready;
+  tiles=[];
+  if(!ready){paint($('cats'),'','data-k');paint($('list'),'','data-id');$('empty').hidden=true;document.querySelector('.bar').hidden=true;return}
+  paint($('cats'),cs.map(c=>{
+    const here=mine.filter(x=>catOf(x,cs)===c.id),st=staples.filter(s=>catOf(s,cs)===c.id).sort((a,b)=>a.at-b.at);
+    const t=st.map(s=>({s,x:here.find(x=>x.name===s.name)}));
+    here.forEach(x=>st.some(s=>s.name===x.name)||t.push({x}));
+    const n=here.filter(x=>!x.done).length;
+    return`<section><div class="head" data-k="c${esc(c.id)}"><h2>${esc(c.name)}</h2>${n?`<span>${n}개</span>`:''}<button class="ce" data-cat="${esc(c.id)}" aria-label="${esc(c.name)} 편집">편집</button></div><div class="grid">${t.map(o=>{
+      const i=tiles.push({...o,cat:c.id})-1,nm=(o.s||o.x).name,k=stockOf(nm);
+      return`<div class="tile${o.x?' on':''}" data-k="${esc(c.id+'|'+nm)}"><button class="pick" role="checkbox" aria-checked="${!!o.x}" data-i="${i}">${CHECK}<span>${esc(nm)}${k?`<small class="${isLow(k)?'lo':''}">재고 ${esc(amount(k)+k.unit)}</small>`:''}</span></button>${o.x?`<button class="qty" data-i="${i}" aria-label="${esc(nm)} 수량">${o.x.done?'샀음':esc(o.x.qty)||'수량'}</button>`:''}</div>`}).join('')}<button class="plus" data-add="${esc(c.id)}">+ 재료 추가</button></div></section>`}).join(''),'data-k');
+  $('hide').setAttribute('aria-pressed',hide);$('hide').textContent=hide?'산 것 보기':'산 것 숨기기';
+  document.querySelector('.bar').hidden=!mine.length;$('empty').hidden=mine.length>0;
+  paint($('list'),cs.map(c=>{
+    const xs=mine.filter(x=>catOf(x,cs)===c.id&&!(hide&&x.done));
+    return xs.length?`<section><div class="head"><h2>${esc(c.name)}</h2></div><ul>${xs.map(x=>`<li data-id="${esc(x.id)}" class="${x.done?'done':''}"><button class="tick" role="checkbox" aria-checked="${x.done}" aria-label="${esc(x.name)} 샀음">${CHECK}</button><button class="item" aria-label="${esc(x.name+' '+x.qty)} 고치기"><span>${esc(x.name)}</span><span class="q${x.qty?'':' no'}">${esc(x.qty)||'수량'}</span>${x.memo?`<small>${esc(x.memo)}</small>`:''}</button></li>`).join('')}</ul></section>`:''}).join(''),'data-id');
+  drawStock(cs,lw);
+};
+const drawStock=(cs,lw)=>{
+  $('lowonly').hidden=logView;$('lowonly').setAttribute('aria-pressed',lowOnly);$('lowonly').textContent=lowOnly?'전체 보기':'부족만 보기';
+  $('tolog').setAttribute('aria-pressed',logView);$('tolog').textContent=logView?'지금 재고 보기':'입출고 기록';
+  $('stock').hidden=logView;$('logs').hidden=!logView;
+  const on=new Set(all().filter(x=>x.day===today).map(x=>x.name)),rest=lw.filter(n=>!on.has(n));
+  $('lowbox').hidden=logView||!lw.length;$('lowadd').hidden=!rest.length;
+  $('lowbox').firstElementChild.textContent=rest.length?`부족한 재료 ${rest.length}개: ${rest.slice(0,5).join(', ')}${rest.length>5?' 등':''}`:'부족한 재료가 모두 오늘 장보기에 있어요.';
+  const seen=new Set();
+  const out=cs.map(c=>{
+    const xs=staples.filter(s=>catOf(s,cs)===c.id).sort((a,b)=>a.at-b.at).filter(s=>!seen.has(s.name)&&seen.add(s.name)).filter(s=>!lowOnly||lw.includes(s.name));
+    return xs.length?`<section><div class="head"><h2>${esc(c.name)}</h2></div><ul class="st">${xs.map(({name})=>{
+      const s=stockOf(name),lo=isLow(s),also=cs.filter(o=>o.id!==c.id&&staples.some(t=>t.name===name&&catOf(t,cs)===o.id)).map(o=>o.name);
+      const sub=[s&&(lo?`<span class="lo">${amount(s)?'부족':'없음'}</span>`:''),s?.min!=null&&`최소 ${esc(s.min+s.unit)}`,also.length&&esc(also.join(', '))+' 공용'].filter(Boolean).join(' · ');
+      return`<li data-n="${esc(name)}"><button class="nm" aria-label="${esc(name)} 재고 설정">${esc(name)}${sub?`<small>${sub}</small>`:''}</button>${s?`<button class="m" aria-label="${esc(name)} 1 사용">−</button><button class="n${lo?' lo':''}" aria-label="${esc(name)} 재고 ${esc(amount(s)+s.unit)} 고치기">${esc(amount(s)+s.unit)}</button><button class="p" aria-label="${esc(name)} 1 입고">+</button>`:'<button class="set">재고 입력</button>'}</li>`}).join('')}</ul></section>`:''}).join('');
+  paint($('stock'),out||`<p>${lowOnly?'부족한 재료가 없어요.':'재료 체크에서 재료를 먼저 추가해 주세요.'}</p>`,'data-n');
+  const dd=day.slice(8),rows=(logs.get(mon(day))||[]).map(l=>({...l,d:l.days?.[dd]||{}})).filter(l=>l.d.in||l.d.out||l.d.adj).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  const v=(n,u,p='')=>n?esc((n>0?p:'')+n+u):'';
+  $('logs').innerHTML=rows.length?`<table><thead><tr><th>재료</th><th>입고</th><th>사용</th><th>조정</th></tr></thead><tbody>${rows.map(l=>`<tr><td>${esc(l.name)}</td><td>${v(l.d.in,l.unit)}</td><td>${v(l.d.out,l.unit)}</td><td>${v(l.d.adj,l.unit,'+')}</td></tr>`).join('')}</tbody></table>`:'<p>이날은 입출고 기록이 없어요.</p>';
+};
+
+const listen=(key,col,fn)=>{
+  const t=setTimeout(()=>{$('note').textContent='연결이 늦어지고 있어요. 보이는 목록이 최신이 아닐 수 있어요.';$('note').hidden=false},10000);
+  db.collection(col).onSnapshot(s=>{
+    cols.set(col,{fn,docs:s.docs.map(d=>[d.id,d.data()])});apply();
+    if(!s.metadata.fromCache){clearTimeout(t);loaded.add(key);if(['staples','cats','stock',mon(day),'log'+mon(today)].every(k=>loaded.has(k)))$('note').hidden=true}
+    render();
+  },()=>{clearTimeout(t);dead=true;$('note').textContent='연결이 끊겼어요. 앱을 닫았다가 다시 열어 주세요.';$('note').hidden=false;render()});
+};
+const watch=()=>[shift(today,-14),today,day].map(mon).forEach(m=>{
+  if(!db||months.has(m))return;
+  months.set(m,[]);
+  listen(m,'months/'+m+'/items',xs=>months.set(m,xs.map(x=>({...x,qty:String(x.qty??''),memo:String(x.memo??''),day:String(x.day??''),cat:String(x.cat??''),done:!!x.done,stocked:Number(x.stocked)||0}))));
+});
+const watchLogs=()=>[shift(today,-7),today,day].map(mon).forEach(m=>{
+  if(!db||logs.has(m))return;
+  logs.set(m,[]);
+  listen('log'+m,'stocklog/'+m+'/rows',xs=>logs.set(m,xs.map(x=>({...x,unit:String(x.unit??'')}))));
+});
+const go=d=>{day=d;watch();watchLogs();render()};
+const show=v=>{view=v;render();document.querySelector('main').scrollTop=0};
+
+$('prev').onclick=()=>go(shift(day,-1));
+$('next').onclick=()=>go(shift(day,1));
+$('now').onclick=()=>go(today);
+$('vpick').onclick=$('topick').onclick=()=>show('pick');
+$('vbuy').onclick=()=>show('buy');
+$('vstock').onclick=()=>show('stock');
+$('lowonly').onclick=()=>{lowOnly=!lowOnly;render()};
+$('tolog').onclick=()=>{logView=!logView;if(logView&&day>today)go(today);else render()};
+$('lowadd').onclick=()=>{
+  const cs=cats(),on=new Set(all().filter(x=>x.day===today).map(x=>x.name)),ns=lows().filter(n=>!on.has(n));
+  const xs=ns.map((name,i)=>{const s=staples.find(s=>s.name===name),id=today+'_'+s.id;return{id:all().some(x=>x.id===id)?newId():id,name,cat:catOf(s,cs),qty:buyQty(name),memo:'',day:today,at:Date.now()+i}});
+  xs.forEach(put);say(xs.length+'개를 오늘 장보기에 넣었어요.',()=>xs.forEach(x=>del(path(x))));
+};
+$('stock').onclick=e=>{
+  const n=e.target.closest('li')?.dataset.n,b=e.target.closest('button');if(!n||!b)return;
+  if(b.className==='m')step(n,-1);else if(b.className==='p')step(n,1);else openStock(n);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)[...pend.keys()].forEach(flush)});
+$('hide').onclick=()=>{hide=!hide;render()};
+$('undo').onclick=()=>{$('toast').hidden=true;undoFn?.()};
+$('pull').onclick=()=>{
+  const xs=carry(),to=today;xs.forEach(x=>move(x,{...x,day:to}));
+  say(xs.length+'개를 오늘로 옮겼어요.',()=>xs.forEach(x=>move({...x,day:to},x)));
+};
+$('cats').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.add)return openAdd(b.dataset.add);
+  if(b.dataset.cat)return openCat(b.dataset.cat);
+  const t=tiles[b.dataset.i];if(!t)return;
+  if(b.className==='qty')return openEdit(t.x);
+  if(t.x)return take(t.x);
+  const id=day+'_'+t.s.id;
+  put({id:all().some(x=>x.id===id)?newId():id,name:t.s.name,cat:t.cat,qty:buyQty(t.s.name),day,at:Date.now()});
+};
+const take=x=>Promise.all(all().filter(y=>y.day===x.day&&y.cat===x.cat&&y.name===x.name).map(y=>del(path(y)))).then(oks=>{if(oks.every(Boolean)&&(x.qty||x.memo||x.done||!staples.some(s=>s.name===x.name)))say(x.name+' 뺐어요.',()=>put(x))});
+$('list').onclick=e=>{
+  const x=all().find(i=>i.id===e.target.closest('li')?.dataset.id);if(!x)return;
+  if(e.target.closest('.tick'))tick(x);
+  else if(e.target.closest('.item'))openEdit(x);
+};
+
+const open=d=>$(d).open||$(d).showModal();
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+const openEdit=(x,v=x)=>{editing=x;$('eh').textContent=x.name;$('eqty').value=v.qty;$('ememo').value=v.memo;$('eday').value=v.day;open('edit')};
+const cur=()=>all().find(i=>i.id===editing.id)||editing;
+$('eform').onsubmit=e=>{
+  e.preventDefault();if(!$('eday').value)return;
+  const x=cur();move(x,{...x,qty:$('eqty').value.trim(),memo:$('ememo').value.trim(),day:$('eday').value});$('edit').close();
+};
+$('edel').onclick=()=>{const x=cur();$('edit').close();take(x)};
+
+const openStock=(n,v)=>{
+  const s=stockOf(n);stName=n;v=v||[s?amount(s):'',s?.unit||'',s?.min??'',s?.buy??''];
+  $('sh').textContent=n+' 재고';['sstock','sunit','smin','sbuy'].forEach((k,i)=>{$(k).value=v[i]});
+  let used=0;for(let i=0;i<7;i++){const d=shift(today,-i);used+=(logs.get(mon(d))||[]).find(l=>l.id===hash(n))?.days?.[d.slice(8)]?.out||0}
+  $('srec').textContent=used?`최근 7일 동안 ${r2(used)}${s?.unit||''} 사용했어요.`:'';
+  open('sd');
+};
+$('sform').onsubmit=async e=>{
+  e.preventDefault();const n=stName,stock=num($('sstock').value);if(stock==null)return;
+  const v={name:n,stock,unit:$('sunit').value.trim(),min:num($('smin').value),buy:num($('sbuy').value)};
+  $('sd').close();await flush(n);
+  const s=stockOf(n),d=s?r2(stock-s.stock):0,ok=await writeStock(v);
+  if(ok&&d)log(n,v.unit,'adj',d);
+};
+
+const openAdd=(id,v='')=>{catId=id;$('ah').textContent=(cats().find(c=>c.id===id)?.name||'기타')+'에 재료 추가';$('anames').value=v;open('addd')};
+$('aform').onsubmit=e=>{
+  e.preventDefault();
+  const cs=cats(),have=staples.filter(s=>catOf(s,cs)===catId).map(s=>s.name),ns=names($('anames').value);
+  ns.filter(n=>!have.includes(n)).forEach((name,i)=>putStaple({id:newId(),name,cat:catId,at:Date.now()+i}));
+  const dup=ns.filter(n=>have.includes(n));if(dup.length)say(dup.join(', ')+': 이미 있어요.');
+  $('addd').close();
+};
+
+const drawItems=()=>{
+  const cs=cats();
+  $('citems').innerHTML=catId?staples.filter(s=>catOf(s,cs)===catId).sort((a,b)=>a.at-b.at).map(s=>`<li><span>${esc(s.name)}</span><button type="button" class="del" data-s="${esc(s.id)}" aria-label="${esc(s.name)} 삭제">삭제</button></li>`).join(''):'';
+};
+const openCat=(id,v)=>{
+  catId=id;$('ch').textContent=id?'분류 편집':'분류 추가';$('cname').value=v??(cats().find(c=>c.id===id)?.name||'');
+  $('cdel').hidden=!id||id==='etc';drawItems();open('catd');
+};
+$('newcat').onclick=()=>openCat(null);
+$('citems').onclick=async e=>{
+  const s=staples.find(s=>s.id===e.target.dataset.s);if(!s)return;
+  await del('staples/'+s.id);drawItems();
+};
+$('cform').onsubmit=e=>{
+  e.preventDefault();const name=$('cname').value.trim();if(!name)return;
+  const c=cats().find(c=>c.id===catId);
+  if(!c||c.name!==name)set('cats/'+(catId||newId()),{name,at:c?c.at:Date.now()});
+  $('catd').close();
+};
+$('cdel').onclick=()=>{
+  const c=cats().find(c=>c.id===catId);$('catd').close();if(!c)return;
+  set('cats/'+c.id,{name:c.name,at:c.at,gone:true}).then(ok=>ok&&say(c.name+' 분류를 지웠어요. 재료는 기타로 옮겨졌어요.',()=>set('cats/'+c.id,{name:c.name,at:c.at})));
+};
+$('copy').onclick=async()=>{
+  const cs=cats(),left=all().filter(x=>x.day===day&&!x.done).sort((a,b)=>a.at-b.at);
+  if(!left.length)return say('살 것이 남아 있지 않아요.');
+  const t=nice(day)+' 장보기\n'+cs.map(c=>{const xs=left.filter(x=>catOf(x,cs)===c.id);return xs.length?'\n['+c.name+']\n'+xs.map(x=>'- '+x.name+(x.qty?' '+x.qty:'')+(x.memo?' ('+x.memo+')':'')).join('\n')+'\n':''}).join('');
+  try{await navigator.clipboard.writeText(t);say('복사했어요. 카카오톡에 붙여 넣으세요.')}
+  catch{$('ctext').value=t;open('cp');$('ctext').select()}
+};
+const lastBak=()=>{let d;try{d=localStorage.getItem('sikjajae:backup')}catch{}$('blast').textContent=(d?'마지막 백업: '+nice(d)+'. ':'아직 백업한 적이 없어요. ')+'기록은 이 휴대폰에만 있어서, 앱을 지우거나 휴대폰을 바꾸면 사라져요.'};
+$('tobak').onclick=()=>{$('bask').hidden=true;lastBak();open('bk')};
+$('bsave').onclick=async()=>{
+  await Promise.all([...pend.keys()].map(flush));
+  const text=JSON.stringify({app:'sikjajae',date:today,data:LocalDB.dump()}),f=new File([text],'식자재백업-'+today+'.json',{type:'application/json'});
+  const ok=()=>{try{localStorage.setItem('sikjajae:backup',today)}catch{}lastBak()};
+  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});ok()}catch(e){if(e.name!=='AbortError')$('blast').textContent='백업 파일을 만들지 못했어요. 다시 눌러 주세요.'}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);ok();
+};
+let incoming=null;
+$('bload').onclick=()=>$('bfile').click();
+$('bfile').onchange=async()=>{
+  const f=$('bfile').files[0];$('bfile').value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text()),good=c=>/^(staples|cats|stock|(months|stocklog)\/\d{4}-\d\d\/(items|rows))$/.test(c);
+    if(j.app!=='sikjajae'||!j.data||!Object.entries(j.data).every(([c,v])=>good(c)&&v&&typeof v==='object'&&!Array.isArray(v)))throw 0;
+    incoming=j.data;$('bask').hidden=false;$('bask').firstElementChild.textContent=(/^\d{4}-\d\d-\d\d$/.test(j.date)?nice(j.date)+' ':'')+'백업으로 바꿀까요? 지금 이 휴대폰에 있는 내용은 없어집니다.';
+  }catch{$('blast').textContent='식자재 체크의 백업 파일이 아니에요.'}
+};
+$('bno').onclick=()=>{$('bask').hidden=true};
+$('byes').onclick=()=>{try{LocalDB.restore(incoming);location.reload()}catch{$('blast').textContent='불러오지 못했어요. 원래 내용은 그대로 있어요.';$('bask').hidden=true}};
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+$('home').hidden=!ios||navigator.standalone===true;
+navigator.storage?.persist?.().catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{const n=iso(new Date());if(!document.hidden&&n!==today){const was=today;today=n;go(day===was?n:day)}});
+setInterval(()=>{const n=iso(new Date());if(n!==today){const was=today;today=n;go(day===was?n:day)}},30000);
+
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({day:day===today?null:day,view,hide,lowOnly,logView,
+  st:$('sd').open?[stName,['sstock','sunit','smin','sbuy'].map(k=>$(k).value)]:null,
+  ed:$('edit').open?{x:editing,v:{qty:$('eqty').value,memo:$('ememo').value,day:$('eday').value}}:null,
+  ad:$('addd').open?[catId,$('anames').value]:null,ct:$('catd').open?[catId,$('cname').value]:null}));
+const start=async s=>{
+  s=s||{};if(s.day)day=s.day;if(['buy','stock'].includes(s.view))view=s.view;hide=!!s.hide;lowOnly=!!s.lowOnly;logView=!!s.logView;
+  render();
+  const slow=setTimeout(()=>{$('note').textContent='아직 연결 중이에요. 잠시만 기다려 주세요.'},10000);
+  try{db=await window.claude?.use?.('db')}catch{}
+  clearTimeout(slow);
+  if(!db){$('note').textContent='목록을 열 수 없어요. 앱을 닫았다가 다시 열어 주세요.';return}
+  let once=false;
+  const back=()=>{if(once||!loaded.has('staples')||!loaded.has('cats')||!loaded.has('stock'))return;once=true;if(s.ed?.v)openEdit(s.ed.x,s.ed.v);else if(s.st)openStock(...s.st);else if(s.ad)openAdd(...s.ad);else if(s.ct)openCat(...s.ct)};
+  listen('staples','staples',xs=>{staples=xs;setTimeout(back)});
+  listen('cats','cats',xs=>{catDocs=new Map(xs.map(c=>[c.id,c]));setTimeout(back)});
+  listen('stock','stock',xs=>{stocks=new Map(xs.map(x=>[x.id,{...x,unit:String(x.unit??''),stock:num(x.stock)??0,min:num(x.min),buy:num(x.buy)}]));setTimeout(back)});
+  watch();watchLogs();render();
+};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
